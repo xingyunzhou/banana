@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+    <title>Nano Banana - AI 绘图工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-primary: #09090b;
+            --bg-secondary: rgba(24, 24, 27, 0.8);
+            --bg-tertiary: rgba(39, 39, 42, 0.6);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --text-primary: #f4f4f5;
+            --text-secondary: #a1a1aa;
+            --accent-blue: #3b82f6;
+            --glass-blur: blur(20px);
+            --btn-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            --shadow-glow: 0 0 20px rgba(139, 92, 246, 0.15);
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+        }
+
+        .component-bg {
+            background-color: var(--bg-secondary);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border-right: 1px solid var(--border-color);
+        }
+
+        .component-tertiary {
+            background-color: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            transition: all 0.2s ease;
+        }
+
+        input, textarea, select {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+        input:focus, textarea:focus, select:focus {
+            border-color: var(--accent-blue);
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
+        }
+
+        #generateBtn {
+            background: var(--btn-gradient);
+            background-size: 200% 200%;
+            box-shadow: var(--shadow-glow);
+            animation: gradientMove 3s ease infinite;
+        }
+        @keyframes gradientMove { 
+            0% {background-position:0% 50%} 
+            50% {background-position:100% 50%} 
+            100% {background-position:0% 50%} 
+        }
+
+        .masonry-grid { column-count: 3; column-gap: 1rem; }
+        .masonry-item { 
+            break-inside: avoid; 
+            margin-bottom: 1rem; 
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            overflow: hidden;
+            transition: transform 0.2s;
+        }
+        .masonry-item:hover { transform: translateY(-5px); border-color: var(--accent-blue); }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: var(--text-secondary); opacity: 0.3; border-radius: 4px; }
+
+        @media (max-width: 1024px) {
+            .masonry-grid { column-count: 2; }
+        }
+        @media (max-width: 480px) { 
+            .masonry-grid { column-count: 2; column-gap: 0.5rem; } 
+        }
+    </style>
+</head>
+<body class="overflow-hidden">
+    
+    <!-- 主容器 -->
+    <div class="flex h-screen w-full overflow-hidden">
+        
+        <!-- 左侧：创作面板 -->
+        <div class="w-full lg:w-96 h-full component-bg border-r flex flex-col">
+            <!-- 顶部 -->
+            <div class="p-6 flex-shrink-0 border-b" style="border-color: var(--border-color);">
+                <h1 class="text-2xl font-extrabold bg-gradient-to-r from-blue-500 to-purple-500 bg-clip-text text-transparent">Nano Banana</h1>
+                <p class="text-xs text-gray-500 tracking-widest uppercase">Deno Playground Edition</p>
+            </div>
+
+            <!-- API Key 配置区域 -->
+            <div class="p-6 flex-shrink-0 border-b" style="border-color: var(--border-color);">
+                <label class="text-xs font-bold text-gray-500 mb-2 block uppercase">API Key 配置</label>
+                <div class="space-y-2">
+                    <input id="apiKeyInput" type="password" class="w-full component-tertiary rounded-lg px-3 py-2 text-xs" placeholder="输入您的 API Key">
+                    <input id="apiBaseUrlInput" type="text" class="w-full component-tertiary rounded-lg px-3 py-2 text-xs" placeholder="API Base URL (可选)" value="https://api.fengjungpt.com">
+                    <button id="saveApiKeyBtn" class="w-full bg-blue-600 text-white py-2 rounded-lg text-xs font-bold hover:bg-blue-700 transition">保存配置</button>
+                    <p class="text-[10px] text-gray-500">配置后即可开始使用</p>
+                </div>
+            </div>
+
+            <!-- 主要内容区域 -->
+            <div class="p-6 space-y-6 overflow-y-auto flex-1">
+                <!-- 模型选择 -->
+                <div>
+                    <label class="text-xs font-bold text-gray-500 mb-2 block uppercase">AI Model</label>
+                    <div class="relative">
+                        <button id="modelSelector" class="w-full component-tertiary rounded-xl px-4 py-3 flex items-center justify-between hover:border-blue-500/50 transition-all">
+                            <div class="flex items-center space-x-3">
+                                <span class="text-2xl">🍌</span>
+                                <span class="font-medium text-sm">Nano Banana</span>
+                            </div>
+                            <i class="fas fa-chevron-down text-xs text-gray-400"></i>
+                        </button>
+                        <div id="modelDropdown" class="hidden absolute top-full left-0 right-0 mt-2 component-tertiary rounded-xl shadow-2xl z-30 overflow-hidden p-1"></div>
+                    </div>
+                </div>
+
+                <!-- 参考图上传 -->
+                <div class="p-3 rounded-xl border border-dashed hover:border-blue-500/50 transition-all" style="border-color: var(--border-color);">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-xs font-bold text-gray-500 flex items-center gap-2">
+                            <i class="fas fa-image text-blue-500"></i> 参考图
+                        </label>
+                        <span class="text-[10px] px-2 py-0.5 rounded bg-blue-500/10 text-blue-500">Max 3</span>
+                    </div>
+                    <div id="uploadedImages" class="hidden mb-2">
+                        <div id="imageGrid" class="grid grid-cols-3 gap-2 mb-2"></div>
+                        <p class="text-[10px] text-gray-500 text-center">已上传 <span id="imageCount">0</span>/3</p>
+                    </div>
+                    <button id="uploadBtn" class="w-full h-10 rounded-lg hover:bg-blue-500/10 text-gray-500 hover:text-blue-500 text-xs flex items-center justify-center gap-2 transition-all">
+                        <i class="fas fa-plus"></i> 上传
+                    </button>
+                </div>
+
+                <!-- 提示词输入 -->
+                <div class="flex flex-col" style="height: 140px;">
+                    <label class="text-xs font-bold text-gray-500 mb-2 block uppercase flex justify-between">
+                        <span>Prompt</span>
+                        <span class="text-blue-500 cursor-pointer" id="clearPromptBtn">清空</span>
+                    </label>
+                    <div class="relative flex-1">
+                        <textarea id="promptInput" class="w-full h-full component-tertiary rounded-xl p-3 resize-none text-sm leading-relaxed" placeholder="描述你想生成的画面..." maxlength="2000"></textarea>
+                        <div class="absolute bottom-2 right-3 text-[10px] text-gray-500"><span id="charCount">0</span>/2000</div>
+                    </div>
+                </div>
+
+                <!-- 高级设置 -->
+                <div>
+                    <button id="advancedToggle" class="w-full flex items-center justify-between text-xs font-medium text-gray-500 hover:text-blue-500 py-2">
+                        <span><i class="fas fa-sliders-h mr-1"></i> 高级设置</span>
+                        <i class="fas fa-chevron-right text-[10px] transition-transform" id="advancedIcon"></i>
+                    </button>
+                    <div id="advancedSettings" class="hidden mt-3 space-y-4">
+                        <div>
+                            <label class="text-[10px] text-gray-500 mb-1 block">生成数量</label>
+                            <select id="quantitySelect" class="w-full component-tertiary rounded-lg px-3 py-2 text-xs">
+                                <option value="1">1 张</option>
+                                <option value="2">2 张</option>
+                                <option value="3">3 张</option>
+                                <option value="4">4 张</option>
+                            </select>
+                        </div>
+                        <div id="aspect-ratio-box" class="hidden">
+                            <label class="text-[10px] text-gray-500 mb-1 block flex items-center gap-1">
+                                画面比例 <span class="text-blue-500 text-[9px] border border-blue-500/30 px-1 rounded">2.0 模型专属</span>
+                            </label>
+                            <select id="aspectRatioSelect" class="w-full component-tertiary rounded-lg px-3 py-2 text-xs">
+                                <option value="1:1">1:1 (正方形)</option>
+                                <option value="3:4">3:4 (手机竖屏)</option>
+                                <option value="4:3">4:3 (iPad/老照片)</option>
+                                <option value="16:9">16:9 (电脑横屏)</option>
+                                <option value="9:16">9:16 (抖音/全屏)</option>
+                                <option value="21:9">21:9 (电影宽屏)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 生成按钮 -->
+            <div class="p-6 flex-shrink-0" style="border-top: 1px solid var(--border-color);">
+                <button id="generateBtn" class="w-full py-4 px-6 text-white font-bold rounded-xl flex items-center justify-center gap-3 transition-transform active:scale-95">
+                    <span>立即生成</span>
+                    <i class="fas fa-gem text-lg animate-pulse"></i>
+                </button>
+                <p class="text-[10px] text-gray-500 text-center mt-3">
+                    <i class="fas fa-bolt text-yellow-500 mr-1"></i> 预计耗时 10-30 秒
+                </p>
+            </div>
+        </div>
+
+        <!-- 右侧：生成结果展示区域 -->
+        <div class="flex-1 flex flex-col overflow-hidden hidden lg:flex">
+            <div class="p-6 border-b flex items-center justify-between" style="border-color: var(--border-color);">
+                <h2 class="text-xl font-bold">创作结果</h2>
+                <button id="tutorialBtn" class="px-4 py-2 rounded-lg component-tertiary text-xs hover:text-blue-500 transition">
+                    <i class="fas fa-book-open mr-2"></i>使用教程
+                </button>
+            </div>
+            <div class="flex-1 overflow-y-auto p-10">
+                <div class="masonry-grid" id="resultContainer">
+                    <div class="text-center text-gray-500 text-sm w-full py-20 col-span-3">
+                        <i class="fas fa-image text-4xl mb-4 opacity-30"></i>
+                        <p>生成的图片将在这里显示</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 提示 -->
+    <div id="toastContainer" class="fixed bottom-6 right-6 z-50 space-y-2"></div>
+
+    <!-- 教程弹窗 -->
+    <div id="tutorialModal" class="hidden fixed inset-0 z-50 flex items-center justify-center">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" id="tutorialBackdrop"></div>
+        <div class="relative w-full h-full max-w-6xl max-h-[90vh] mx-4 rounded-2xl shadow-2xl overflow-hidden bg-[#09090b] border border-white/10 flex flex-col">
+            <button id="closeTutorialBtn" class="absolute top-4 right-4 z-50 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center border border-white/20 hover:bg-white/20 transition-colors">
+                <i class="fas fa-times"></i>
+            </button>
+            <iframe src="./tutorial.html" class="w-full h-full border-none" style="background-color: #09090b;"></iframe>
+        </div>
+    </div>
+
+    <script src="main.js"></script>
+</body>
+</html>
